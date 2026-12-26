@@ -72,7 +72,12 @@ fun MamasJoScreen(initialUrl: String, initialToken: String, saveSettings: (Strin
                         scope.launch {
                             try {
                                 val reply = withContext(Dispatchers.IO) {
-                                    val body = JSONObject().put("message", prompt).toString().toRequestBody("application/json".toMediaType())
+                                    val prior = history.dropLast(1).takeLast(20)
+                                    val historyJson = org.json.JSONArray()
+                                    prior.forEach { line ->
+                                        historyJson.put(JSONObject().put("role", if (line.mine) "user" else "assistant").put("content", line.text))
+                                    }
+                                    val body = JSONObject().put("message", prompt).put("history", historyJson).toString().toRequestBody("application/json".toMediaType())
                                     val builder = Request.Builder().url(apiUrl.trimEnd('/') + "/chat").post(body)
                                     if (token.isNotBlank()) builder.addHeader("Authorization", "Bearer $token")
                                     client.newCall(builder.build()).execute().use { response ->
