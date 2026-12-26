@@ -122,6 +122,48 @@ fun MamasJoScreen(initialUrl: String, initialToken: String, saveSettings: (Strin
                     Button(enabled = !busy && input.isNotBlank(), onClick = {
                         val prompt = input.trim()
                         input = ""
+                        val localApps = mapOf(
+                            "buka chrome" to ("com.android.chrome" to "Chrome"),
+                            "buka whatsapp" to ("com.whatsapp" to "WhatsApp"),
+                            "buka youtube" to ("com.google.android.youtube" to "YouTube"),
+                            "buka maps" to ("com.google.android.apps.maps" to "Maps")
+                        )
+                        val localApp = localApps[prompt.lowercase()]
+                        if (localApp != null) {
+                            history = history + listOf(ChatLine(prompt, true), ChatLine("Menjalankan perintah: membuka ${localApp.second}.", false))
+                            openAllowedApp(localApp.first, localApp.second)
+                            return@Button
+                        }
+                        val windowsApps = mapOf(
+                            "buka kalkulator di windows" to "calculator",
+                            "buka notepad di windows" to "notepad",
+                            "buka explorer di windows" to "explorer",
+                            "buka paint di windows" to "paint",
+                            "buka task manager di windows" to "task_manager"
+                        )
+                        val windowsTarget = windowsApps[prompt.lowercase()]
+                        if (windowsTarget != null) {
+                            history = history + ChatLine(prompt, true)
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val resultText = withContext(Dispatchers.IO) {
+                                        val body = JSONObject().put("action", "open_app").put("target", windowsTarget).toString().toRequestBody("application/json".toMediaType())
+                                        val builder = Request.Builder().url(apiUrl.trimEnd('/') + "/device/command").post(body)
+                                        if (token.isNotBlank()) builder.addHeader("Authorization", "Bearer $token")
+                                        client.newCall(builder.build()).execute().use { response ->
+                                            val result = JSONObject(response.body?.string() ?: "{}")
+                                            if (!response.isSuccessful) throw Exception(result.optString("detail", "HTTP " + response.code))
+                                            result.optString("message", "Perintah Windows dikirim.")
+                                        }
+                                    }
+                                    history = history + ChatLine(resultText, false)
+                                } catch (e: Exception) {
+                                    history = history + ChatLine("Perintah Windows gagal: ${e.message}", false)
+                                } finally { busy = false }
+                            }
+                            return@Button
+                        }
                         history = history + ChatLine(prompt, true)
                         busy = true
                         scope.launch {
