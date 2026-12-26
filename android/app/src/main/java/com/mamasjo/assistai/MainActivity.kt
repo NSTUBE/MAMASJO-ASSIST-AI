@@ -1,11 +1,16 @@
 package com.mamasjo.assistai
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -52,6 +58,24 @@ fun MamasJoScreen(initialUrl: String, initialToken: String, saveSettings: (Strin
     var history by remember { mutableStateOf(emptyList<ChatLine>()) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val speechResult = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) input = spoken
+        }
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan perintah untuk MamasJo")
+            }
+            try { speechResult.launch(speechIntent) } catch (_: Exception) {
+                Toast.makeText(context, "Layanan pengenalan suara tidak tersedia.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     fun openAllowedApp(packageName: String, label: String) {
         try {
             val launch = context.packageManager.getLaunchIntentForPackage(packageName)
@@ -83,6 +107,18 @@ fun MamasJoScreen(initialUrl: String, initialToken: String, saveSettings: (Strin
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text("Tulis pesan...") }, maxLines = 4)
                     Spacer(Modifier.width(8.dp))
+                    TextButton(enabled = !busy, onClick = {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan perintah untuk MamasJo")
+                            }
+                            try { speechResult.launch(speechIntent) } catch (_: Exception) {
+                                Toast.makeText(context, "Layanan pengenalan suara tidak tersedia.", Toast.LENGTH_SHORT).show()
+                            }
+                        } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }) { Text("🎙") }
                     Button(enabled = !busy && input.isNotBlank(), onClick = {
                         val prompt = input.trim()
                         input = ""
