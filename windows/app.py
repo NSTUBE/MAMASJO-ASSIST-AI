@@ -2,9 +2,12 @@ import os
 import threading
 import tkinter as tk
 import requests
+import sys
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+BASE_DIR = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / '.env')
 API_URL = os.getenv("MAMASJO_API_URL", "http://127.0.0.1:8000").rstrip("/")
 API_TOKEN = os.getenv("MAMASJO_API_TOKEN", "")
 conversation = []
