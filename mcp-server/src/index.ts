@@ -6,7 +6,7 @@ import { z } from "zod";
 
 const server = new McpServer({
   name: "mamasjo-assist-ai",
-  version: "0.1.0",
+  version: "0.2.0",
 });
 
 server.tool(
@@ -40,7 +40,7 @@ server.tool(
     try {
       const anthropic = new Anthropic({ apiKey });
       const response = await anthropic.messages.create({
-        model: process.env.MAMASJO_MODEL || "claude-3-5-sonnet-latest",
+        model: process.env.MAMASJO_MODEL || "claude-sonnet-5-6",
         max_tokens: 1200,
         system: "You are MamasJo Assist AI, a helpful personal AI assistant. Be clear and practical. Ask before consequential device actions.",
         messages: [{ role: "user", content: prompt }],
