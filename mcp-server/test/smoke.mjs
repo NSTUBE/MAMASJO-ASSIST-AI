@@ -5,39 +5,21 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: ["dist/index.js"],
-  env: { ...process.env, ANTHROPIC_API_KEY: "" },
+  env: { ...process.env, MAMASJO_API_URL: "http://127.0.0.1:1", MAMASJO_API_TOKEN: "" },
 });
-
-const client = new Client(
-  { name: "mamasjo-smoke-test", version: "0.1.0" },
-  { capabilities: {} },
-);
-
+const client = new Client({ name: "mamasjo-smoke-test", version: "1.0.0" }, { capabilities: {} });
 try {
   await client.connect(transport);
-
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
   assert(names.includes("mamasjo_status"), "mamasjo_status tool is missing");
   assert(names.includes("ask_mamasjo"), "ask_mamasjo tool is missing");
-
-  const status = await client.callTool({
-    name: "mamasjo_status",
-    arguments: {},
-  });
-  const statusText = (status.content ?? [])
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join("\n");
-  assert.match(statusText, /MamasJo Assist AI MCP online/);
-
-  const missingKey = await client.callTool({
-    name: "ask_mamasjo",
-    arguments: { prompt: "Tes koneksi" },
-  });
-  assert.equal(missingKey.isError, true, "ask_mamasjo should clearly report missing API key");
-
-  console.log("PASS: MCP handshake, tool discovery, status tool, and missing-key handling.");
+  const status = await client.callTool({ name: "mamasjo_status", arguments: {} });
+  const statusText = (status.content ?? []).filter((part) => part.type === "text").map((part) => part.text).join("\n");
+  assert.match(statusText, /Core API tidak dapat dijangkau/);
+  const chat = await client.callTool({ name: "ask_mamasjo", arguments: { prompt: "Tes koneksi" } });
+  assert.equal(chat.isError, true, "ask_mamasjo should report unavailable Core API");
+  console.log("PASS: MCP handshake, tool discovery, and unavailable-Core-API handling.");
 } finally {
   await client.close();
 }
