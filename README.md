@@ -4,8 +4,8 @@ Asisten AI lintas perangkat dengan satu backend bersama untuk **Windows desktop,
 
 ## Arsitektur
 - `core/`: FastAPI + Anthropic API. Satu-satunya komponen yang menyimpan API key AI.
-- `windows/`: aplikasi chat desktop Tkinter yang memanggil Core API.
-- `android/`: aplikasi Kotlin/Jetpack Compose yang memanggil Core API.
+- `windows/`: aplikasi chat desktop Tkinter dengan tombol kendali aman untuk Calculator, Notepad, Explorer, Paint, dan Task Manager.
+- `android/`: aplikasi Kotlin/Jetpack Compose dengan tombol peluncur Chrome, WhatsApp, YouTube, dan Maps.
 - `mcp-server/`: adapter MCP stdio untuk Claude Desktop; meneruskan permintaan ke Core API.
 
 ## Persiapan satu kali
@@ -58,11 +58,17 @@ Tool tersedia: `mamasjo_status` dan `ask_mamasjo`.
 ## Pengujian otomatis
 `mcp-server` memiliki smoke test. Android dan Windows harus diuji pada perangkat/OS target. GitHub Actions workflow akan menyiapkan build Android dan validasi Python/MCP.
 
+## Kendali perangkat tahap awal
+- Windows: membuka aplikasi yang masuk allowlist (Calculator, Notepad, Explorer, Paint, Task Manager, Settings) dan membuka URL HTTP/HTTPS.
+- Android: membuka Chrome, WhatsApp, YouTube, dan Maps yang terpasang.
+- Endpoint kendali perangkat wajib memakai MAMASJO_API_TOKEN; server menolak kendali jika token belum dikonfigurasi.
+- Ini adalah kendali eksplisit berbasis tombol/API, bukan kontrol semua aplikasi atau otomatisasi layar penuh. Aksi lain harus ditambahkan satu per satu dengan izin Android/Windows yang sesuai.
+
 ## Keamanan dan batasan
 - API key Anthropic hanya berada di `core/.env` pada PC host.
 - Token API melindungi endpoint bila dikonfigurasi.
 - HTTP hanya untuk LAN privat saat pengujian. Untuk akses internet/antarjaringan gunakan HTTPS, firewall, autentikasi kuat, dan hosting backend.
-- Aplikasi saat ini hanya menyediakan percakapan teks; belum mengontrol file, aplikasi, mikrofon, atau perangkat.
+- Belum ada akses universal ke semua aplikasi, input layar, file, mikrofon, kamera, SMS, panggilan, atau pengaturan perangkat. Fitur tersebut memerlukan modul terpisah dan izin eksplisit.
 - Jangan membuka port 8000 ke internet secara langsung.
 
 ## Struktur
