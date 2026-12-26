@@ -59,6 +59,16 @@ def send_message():
         return
     entry.delete(0, "end")
     append("Anda: " + message)
+    quick_commands = {
+        "buka kalkulator": "calculator", "buka calculator": "calculator",
+        "buka notepad": "notepad", "buka catatan": "notepad",
+        "buka explorer": "explorer", "buka file explorer": "explorer",
+        "buka paint": "paint", "buka task manager": "task_manager",
+        "buka pengaturan": "settings"
+    }
+    if message.lower().strip() in quick_commands:
+        run_device_action("open_app", quick_commands[message.lower().strip()])
+        return
     set_busy(True)
     def worker():
         try:
