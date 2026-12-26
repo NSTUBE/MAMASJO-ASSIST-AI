@@ -7,6 +7,8 @@ from dotenv import load_dotenv
 load_dotenv()
 API_URL = os.getenv("MAMASJO_API_URL", "http://127.0.0.1:8000").rstrip("/")
 API_TOKEN = os.getenv("MAMASJO_API_TOKEN", "")
+conversation = []
+
 root = tk.Tk()
 root.title("MamasJo Assist AI")
 root.geometry("820x620")
@@ -40,9 +42,10 @@ def send_message():
     def worker():
         try:
             headers = {"Authorization": f"Bearer {API_TOKEN}"} if API_TOKEN else {}
-            response = requests.post(f"{API_URL}/chat", json={"message": message}, headers=headers, timeout=90)
+            response = requests.post(f"{API_URL}/chat", json={"message": message, "history": conversation[-20:]}, headers=headers, timeout=90)
             response.raise_for_status()
             reply = response.json().get("reply", "Tidak ada jawaban.")
+            conversation.extend([{"role": "user", "content": message}, {"role": "assistant", "content": reply}])
             root.after(0, lambda: append("MamasJo: " + reply))
         except Exception as exc:
             root.after(0, lambda: append(f"Kesalahan koneksi: {exc}\nPeriksa Core API, alamat server, dan token."))
