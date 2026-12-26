@@ -22,6 +22,24 @@ header.pack(fill="x", padx=20, pady=(18, 8))
 tk.Label(header, text="MamasJo Assist AI", font=("Segoe UI", 22, "bold"), fg="#f8fafc", bg="#101827").pack(anchor="w")
 status = tk.Label(header, text=f"Core API: {API_URL}", font=("Segoe UI", 9), fg="#94a3b8", bg="#101827")
 status.pack(anchor="w", pady=(3, 0))
+quick = tk.Frame(root, bg="#101827")
+quick.pack(fill="x", padx=20, pady=(4, 0))
+
+def run_device_action(action, target):
+    def worker():
+        try:
+            headers = {"Authorization": f"Bearer {API_TOKEN}"} if API_TOKEN else {}
+            response = requests.post(f"{API_URL}/device/command", json={"action": action, "target": target}, headers=headers, timeout=10)
+            response.raise_for_status()
+            message = response.json().get("message", "Perintah selesai.")
+        except Exception as exc:
+            message = f"Perintah gagal: {exc}"
+        root.after(0, lambda: append("MamasJo • " + message))
+
+for label, target in [("Kalkulator", "calculator"), ("Notepad", "notepad"), ("Explorer", "explorer"), ("Paint", "paint"), ("Task Manager", "task_manager")]:
+    tk.Button(quick, text=label, command=lambda t=target: run_device_action("open_app", t),
+              bg="#1e3a5f", fg="white", relief="flat", padx=9, pady=6).pack(side="left", padx=(0, 6))
+
 transcript = tk.Text(root, wrap="word", state="disabled", font=("Segoe UI", 11), bg="#172235", fg="#e2e8f0", insertbackground="white", relief="flat", padx=14, pady=12)
 transcript.pack(fill="both", expand=True, padx=20, pady=12)
 
