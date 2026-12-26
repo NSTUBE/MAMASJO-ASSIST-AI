@@ -1,6 +1,6 @@
 {
   "name": "mamasjo-assist-mcp-server",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,6 @@
     "test": "node test/smoke.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "dotenv": "^16.4.5",
     "zod": "^3.25.0"
