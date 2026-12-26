@@ -1,62 +1,103 @@
 package com.mamasjo.assistai
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MamasJoScreen() }
+        val prefs = getSharedPreferences("mamasjo", Context.MODE_PRIVATE)
+        setContent { MamasJoScreen(prefs.getString("api_url", "http://192.168.1.10:8000") ?: "",
+            prefs.getString("api_token", "") ?: "",
+            { url, token -> prefs.edit().putString("api_url", url).putString("api_token", token).apply() }) }
     }
 }
+private data class ChatLine(val text: String, val mine: Boolean)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MamasJoScreen() {
+fun MamasJoScreen(initialUrl: String, initialToken: String, saveSettings: (String, String) -> Unit) {
+    var apiUrl by remember { mutableStateOf(initialUrl) }
+    var token by remember { mutableStateOf(initialToken) }
     var input by remember { mutableStateOf("") }
-    var messages by remember {
-        mutableStateOf(listOf("MamasJo Assist AI: Sistem siap. Hubungkan ke Core API untuk mengaktifkan AI."))
-    }
-
-    MaterialTheme {
-        Scaffold { padding ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("MamasJo Assist AI", style = MaterialTheme.typography.headlineMedium)
-                Text("Personal AI Assistant • Android Starter")
-                LazyColumn(modifier = Modifier.weight(1f)) {
-                    items(messages) { line ->
-                        Text(line, modifier = Modifier.padding(vertical = 6.dp))
-                    }
-                }
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Tulis perintah...") }
-                )
-                Button(
-                    onClick = {
-                        if (input.isNotBlank()) {
-                            messages = messages + listOf(
-                                "Anda: $input",
-                                "MamasJo Assist AI: Pesan diterima. Integrasi API belum diaktifkan."
-                            )
-                            input = ""
+    var busy by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Atur alamat Core API Windows pada menu pengaturan.") }
+    var history by remember { mutableStateOf(emptyList<ChatLine>()) }
+    val scope = rememberCoroutineScope()
+    val client = remember { OkHttpClient.Builder().callTimeout(90, TimeUnit.SECONDS).build() }
+    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF60A5FA), background = Color(0xFF0B1220), surface = Color(0xFF172235))) {
+        Scaffold(topBar = { TopAppBar(title = { Column { Text("MamasJo Assist AI"); Text(status, style = MaterialTheme.typography.labelSmall) } },
+            actions = { TextButton(onClick = { showSettings = true }) { Text("Pengaturan") } }) }) { padding ->
+            Column(Modifier.fillMaxSize().background(Color(0xFF0B1220)).padding(padding).padding(14.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (history.isEmpty()) item { Text("Halo! Saya MamasJo. Hubungkan ke Core API Windows untuk mulai bertanya.", color = Color.LightGray) }
+                    items(history) { line ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.mine) Arrangement.End else Arrangement.Start) {
+                            Text(line.text, Modifier.widthIn(max = 310.dp).background(if (line.mine) Color(0xFF1D4ED8) else Color(0xFF1E293B), RoundedCornerShape(14.dp)).padding(12.dp), color = Color.White)
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Kirim") }
+                    }
+                    if (busy) item { CircularProgressIndicator(Modifier.size(22.dp)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text("Tulis pesan...") }, maxLines = 4)
+                    Spacer(Modifier.width(8.dp))
+                    Button(enabled = !busy && input.isNotBlank(), onClick = {
+                        val prompt = input.trim()
+                        input = ""
+                        history = history + ChatLine(prompt, true)
+                        busy = true
+                        scope.launch {
+                            try {
+                                val reply = withContext(Dispatchers.IO) {
+                                    val body = JSONObject().put("message", prompt).toString().toRequestBody("application/json".toMediaType())
+                                    val builder = Request.Builder().url(apiUrl.trimEnd('/') + "/chat").post(body)
+                                    if (token.isNotBlank()) builder.addHeader("Authorization", "Bearer $token")
+                                    client.newCall(builder.build()).execute().use { response ->
+                                        val result = JSONObject(response.body?.string() ?: "{}")
+                                        if (!response.isSuccessful) throw Exception(result.optString("detail", "HTTP " + response.code))
+                                        result.optString("reply", "Tidak ada jawaban.")
+                                    }
+                                }
+                                history = history + ChatLine(reply, false)
+                                status = "Terhubung • AI aktif"
+                            } catch (e: Exception) {
+                                history = history + ChatLine("Gagal: ${e.message}. Periksa URL, token, dan koneksi Wi-Fi.", false)
+                                status = "Koneksi gagal"
+                            } finally { busy = false }
+                        }
+                    }) { Text("Kirim") }
+                }
             }
         }
+        if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Pengaturan Core API") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(apiUrl, { apiUrl = it }, label = { Text("URL server Windows") }, singleLine = true)
+                OutlinedTextField(token, { token = it }, label = { Text("Token API (opsional)") }, singleLine = true)
+                Text("Contoh: http://192.168.1.20:8000", style = MaterialTheme.typography.bodySmall)
+            } }, confirmButton = { TextButton(onClick = { saveSettings(apiUrl, token); status = "Alamat server tersimpan"; showSettings = false }) { Text("Simpan") } },
+            dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Batal") } })
     }
 }
