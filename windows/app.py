@@ -1,35 +1,61 @@
+import os
+import threading
 import tkinter as tk
+import requests
+from dotenv import load_dotenv
 
+load_dotenv()
+API_URL = os.getenv("MAMASJO_API_URL", "http://127.0.0.1:8000").rstrip("/")
+API_TOKEN = os.getenv("MAMASJO_API_TOKEN", "")
+root = tk.Tk()
+root.title("MamasJo Assist AI")
+root.geometry("820x620")
+root.minsize(520, 420)
+root.configure(bg="#101827")
+header = tk.Frame(root, bg="#101827")
+header.pack(fill="x", padx=20, pady=(18, 8))
+tk.Label(header, text="MamasJo Assist AI", font=("Segoe UI", 22, "bold"), fg="#f8fafc", bg="#101827").pack(anchor="w")
+status = tk.Label(header, text=f"Core API: {API_URL}", font=("Segoe UI", 9), fg="#94a3b8", bg="#101827")
+status.pack(anchor="w", pady=(3, 0))
+transcript = tk.Text(root, wrap="word", state="disabled", font=("Segoe UI", 11), bg="#172235", fg="#e2e8f0", insertbackground="white", relief="flat", padx=14, pady=12)
+transcript.pack(fill="both", expand=True, padx=20, pady=12)
+
+def append(text):
+    transcript.configure(state="normal")
+    transcript.insert("end", text + "\n\n")
+    transcript.see("end")
+    transcript.configure(state="disabled")
+
+def set_busy(busy):
+    send_button.configure(state="disabled" if busy else "normal")
+    status.configure(text="Menghubungi MamasJo Core API..." if busy else f"Core API: {API_URL}")
 
 def send_message():
     message = entry.get().strip()
     if not message:
         return
-    transcript.configure(state="normal")
-    transcript.insert(
-        "end",
-        f"Anda: {message}\nMamasJo Assist AI: Mode starter aktif. Hubungkan ke MCP/Core API untuk jawaban AI.\n\n",
-    )
-    transcript.configure(state="disabled")
     entry.delete(0, "end")
+    append("Anda: " + message)
+    set_busy(True)
+    def worker():
+        try:
+            headers = {"Authorization": f"Bearer {API_TOKEN}"} if API_TOKEN else {}
+            response = requests.post(f"{API_URL}/chat", json={"message": message}, headers=headers, timeout=90)
+            response.raise_for_status()
+            reply = response.json().get("reply", "Tidak ada jawaban.")
+            root.after(0, lambda: append("MamasJo: " + reply))
+        except Exception as exc:
+            root.after(0, lambda: append(f"Kesalahan koneksi: {exc}\nPeriksa Core API, alamat server, dan token."))
+        finally:
+            root.after(0, lambda: set_busy(False))
+    threading.Thread(target=worker, daemon=True).start()
 
-
-root = tk.Tk()
-root.title("MamasJo Assist AI")
-root.geometry("680x480")
-root.minsize(480, 360)
-
-tk.Label(root, text="MamasJo Assist AI", font=("Segoe UI", 22, "bold")).pack(pady=(18, 4))
-tk.Label(root, text="Personal AI Assistant • Windows Starter", font=("Segoe UI", 10)).pack()
-
-transcript = tk.Text(root, wrap="word", state="disabled", font=("Segoe UI", 10))
-transcript.pack(fill="both", expand=True, padx=16, pady=16)
-
-bottom = tk.Frame(root)
-bottom.pack(fill="x", padx=16, pady=(0, 16))
-entry = tk.Entry(bottom, font=("Segoe UI", 11))
-entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+bottom = tk.Frame(root, bg="#101827")
+bottom.pack(fill="x", padx=20, pady=(0, 18))
+entry = tk.Entry(bottom, font=("Segoe UI", 12), bg="#172235", fg="#f8fafc", insertbackground="white", relief="flat")
+entry.pack(side="left", fill="x", expand=True, ipady=12, padx=(0, 10))
 entry.bind("<Return>", lambda _event: send_message())
-tk.Button(bottom, text="Kirim", command=send_message).pack(side="right")
-
+send_button = tk.Button(bottom, text="Kirim", command=send_message, font=("Segoe UI", 10, "bold"), bg="#2563eb", fg="white", relief="flat", padx=22, pady=10)
+send_button.pack(side="right")
+append("Selamat datang! Pastikan Core API sudah berjalan di Windows.")
 root.mainloop()
