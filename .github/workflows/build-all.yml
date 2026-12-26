@@ -49,3 +49,23 @@ jobs:
         with:
           name: mamasjo-assist-ai-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  windows-desktop-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install desktop dependencies and packager
+        run: |
+          pip install -r windows/requirements.txt pyinstaller
+      - name: Package Windows executable
+        working-directory: windows
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name MamasJoAssistAI app.py
+          Copy-Item .env.example dist/.env.example
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mamasjo-assist-ai-windows
+          path: windows/dist/*
