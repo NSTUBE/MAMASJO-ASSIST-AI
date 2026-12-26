@@ -1,6 +1,9 @@
 package com.mamasjo.assistai
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -47,11 +51,26 @@ fun MamasJoScreen(initialUrl: String, initialToken: String, saveSettings: (Strin
     var status by remember { mutableStateOf("Atur alamat Core API Windows pada menu pengaturan.") }
     var history by remember { mutableStateOf(emptyList<ChatLine>()) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    fun openAllowedApp(packageName: String, label: String) {
+        try {
+            val launch = context.packageManager.getLaunchIntentForPackage(packageName)
+            if (launch != null) context.startActivity(launch)
+            else Toast.makeText(context, "$label belum terpasang atau tidak tersedia.", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) { Toast.makeText(context, "Tidak dapat membuka $label.", Toast.LENGTH_SHORT).show() }
+    }
     val client = remember { OkHttpClient.Builder().callTimeout(90, TimeUnit.SECONDS).build() }
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF60A5FA), background = Color(0xFF0B1220), surface = Color(0xFF172235))) {
         Scaffold(topBar = { TopAppBar(title = { Column { Text("MamasJo Assist AI"); Text(status, style = MaterialTheme.typography.labelSmall) } },
             actions = { TextButton(onClick = { showSettings = true }) { Text("Pengaturan") } }) }) { padding ->
             Column(Modifier.fillMaxSize().background(Color(0xFF0B1220)).padding(padding).padding(14.dp)) {
+                Text("Akses cepat aplikasi", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { openAllowedApp("com.android.chrome", "Chrome") }) { Text("Chrome") }
+                    TextButton(onClick = { openAllowedApp("com.whatsapp", "WhatsApp") }) { Text("WhatsApp") }
+                    TextButton(onClick = { openAllowedApp("com.google.android.youtube", "YouTube") }) { Text("YouTube") }
+                    TextButton(onClick = { openAllowedApp("com.google.android.apps.maps", "Maps") }) { Text("Maps") }
+                }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (history.isEmpty()) item { Text("Halo! Saya MamasJo. Hubungkan ke Core API Windows untuk mulai bertanya.", color = Color.LightGray) }
                     items(history) { line ->
