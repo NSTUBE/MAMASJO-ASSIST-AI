@@ -1,81 +1,74 @@
 # MamasJo Assist AI
 
-Starter monorepo untuk asisten AI pribadi lintas platform **Android + Windows**, dengan MCP Server yang dapat dihubungkan ke Claude Desktop.
+Asisten AI lintas perangkat dengan satu backend bersama untuk **Windows desktop, Android, dan Claude Desktop melalui MCP**.
 
-## Struktur
-- `mcp-server/`: MCP Server TypeScript melalui stdio, menyediakan tool `mamasjo_status` dan `ask_mamasjo`.
-- `core/`: kerangka REST API menggunakan FastAPI.
-- `windows/`: antarmuka desktop sederhana berbasis Python Tkinter.
-- `android/`: starter layar Android menggunakan Kotlin dan Jetpack Compose.
+## Arsitektur
+- `core/`: FastAPI + Anthropic API. Satu-satunya komponen yang menyimpan API key AI.
+- `windows/`: aplikasi chat desktop Tkinter yang memanggil Core API.
+- `android/`: aplikasi Kotlin/Jetpack Compose yang memanggil Core API.
+- `mcp-server/`: adapter MCP stdio untuk Claude Desktop; meneruskan permintaan ke Core API.
 
-## Menjalankan dan menguji MCP Server
-Persyaratan: Node.js 20+ dan Anthropic API key untuk pemanggilan AI sungguhan.
+## Persiapan satu kali
+1. Pasang Python 3.11+ dan Node.js 20+ pada PC Windows.
+2. Salin `core/.env.example` menjadi `core/.env`.
+3. Isi `ANTHROPIC_API_KEY`, pilih model yang tersedia pada akun API, dan buat token acak panjang untuk `MAMASJO_API_TOKEN`.
+4. Simpan file. Jangan pernah commit `.env` atau membagikan API key.
 
-```bash
-cd mcp-server
-npm install
-cp .env.example .env
-# Isi ANTHROPIC_API_KEY di file .env
-npm run build
-npm test
-npm start
+## Jalankan Core API (Windows)
+Buka PowerShell:
+```powershell
+cd core
+.\run-windows.ps1
 ```
+Jika pertama kali, script membuat virtual environment, memasang dependensi, dan membuka file konfigurasi. Setelah diisi, jalankan ulang script. Tes di browser: `http://127.0.0.1:8000/health`.
 
-Smoke test akan menjalankan server sebagai proses lokal, memeriksa daftar tool, dan memanggil `mamasjo_status`. Test tidak memerlukan API key. Untuk menguji jawaban Claude sungguhan, API key valid dan akses API Anthropic diperlukan.
-
-### Menghubungkan ke Claude Desktop (Windows)
-1. Pastikan server sudah berhasil di-build.
-2. Buka file konfigurasi Claude Desktop melalui Settings > Developer > Edit Config (atau lokasi konfigurasi pengguna Claude Desktop).
-3. Tambahkan konfigurasi berikut. Ganti path dengan lokasi absolut folder repo di komputermu:
-
-```json
-{
-  "mcpServers": {
-    "mamasjo-assist-ai": {
-      "command": "node",
-      "args": ["C:/path/to/MAMASJO-ASSIST-AI/mcp-server/dist/index.js"],
-      "env": {
-        "ANTHROPIC_API_KEY": "YOUR_ANTHROPIC_API_KEY",
-        "MAMASJO_MODEL": "claude-sonnet-5-6"
-      }
-    }
-  }
-}
-```
-
-4. Simpan file lalu restart Claude Desktop.
-5. Buka menu Connectors/tools pada chat dan pastikan `mamasjo_status` serta `ask_mamasjo` muncul.
-
-Jangan commit file `.env`, API key, atau membagikan key melalui chat. Jika key pernah terekspos, cabut dan buat ulang dari konsol Anthropic.
-
-## Menjalankan Windows Starter
+## Jalankan aplikasi Windows
+Buka PowerShell kedua:
 ```powershell
 cd windows
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-py app.py
+Copy-Item .env.example .env
+# Isi MAMASJO_API_TOKEN dengan token yang sama dari core/.env
+.\run-windows.ps1
 ```
 
-## Menjalankan Core API
-```bash
-cd core
-py -m venv .venv
-pip install -r requirements.txt
-uvicorn app:app --reload
-```
-Health check: `http://127.0.0.1:8000/health`
+## Jalankan Android
+1. Buka folder `android/` di Android Studio (JDK 17, Android SDK 35).
+2. Sync Gradle dan Build > Build APK(s).
+3. Install APK debug di HP.
+4. Pastikan PC dan HP terhubung ke Wi-Fi yang sama.
+5. Buka Pengaturan aplikasi, isi URL `http://IP-WINDOWS:8000` dan token API yang sama.
+6. Kirim pertanyaan untuk menguji koneksi dan jawaban AI.
 
-## Android
-Buat proyek baru di Android Studio dengan template Empty Activity, Kotlin, Jetpack Compose, dan Minimum SDK 26. Salin file `android/app/src/main/java/com/mamasjo/assistai/MainActivity.kt` ke proyek tersebut. File Gradle dan wrapper belum disertakan.
+Untuk menemukan IP Windows, jalankan `ipconfig` dan gunakan IPv4 adapter Wi-Fi. Izinkan Python/Uvicorn pada Windows Firewall untuk jaringan Private bila diminta.
+
+## Hubungkan Claude Desktop (MCP)
+Build adapter:
+```powershell
+cd mcp-server
+npm install
+npm run build
+npm test
+```
+Atur Claude Desktop MCP server agar menjalankan `node` dengan argumen absolut menuju `mcp-server/dist/index.js`. Environment yang diperlukan:
+- `MAMASJO_API_URL=http://127.0.0.1:8000`
+- `MAMASJO_API_TOKEN=token-yang-sama-dengan-core`
+
+Tool tersedia: `mamasjo_status` dan `ask_mamasjo`.
+
+## Pengujian otomatis
+`mcp-server` memiliki smoke test. Android dan Windows harus diuji pada perangkat/OS target. GitHub Actions workflow akan menyiapkan build Android dan validasi Python/MCP.
 
 ## Keamanan dan batasan
-- MCP Server hanya menyediakan status dan tanya-jawab teks; tidak mengeksekusi perintah shell atau mengendalikan perangkat.
-- Minta persetujuan sebelum tindakan yang mengubah file, pengaturan, akun, atau kondisi perangkat.
-- Simpan API key di environment variable/secret manager, bukan source control.
-- Starter ini belum siap produksi.
+- API key Anthropic hanya berada di `core/.env` pada PC host.
+- Token API melindungi endpoint bila dikonfigurasi.
+- HTTP hanya untuk LAN privat saat pengujian. Untuk akses internet/antarjaringan gunakan HTTPS, firewall, autentikasi kuat, dan hosting backend.
+- Aplikasi saat ini hanya menyediakan percakapan teks; belum mengontrol file, aplikasi, mikrofon, atau perangkat.
+- Jangan membuka port 8000 ke internet secara langsung.
 
-## Roadmap
-1. Autentikasi API lokal dan memori yang disetujui pengguna.
-2. Input/output suara Android dan pairing aman ke Windows.
-3. Tindakan Windows berbasis allowlist dengan konfirmasi eksplisit.
-4. Installer, signing, pengujian, dan pipeline rilis.
+## Struktur
+```
+core/       FastAPI + Anthropic
+windows/    Desktop client
+android/    Kotlin Android app
+mcp-server/ MCP adapter for Claude Desktop
+```
