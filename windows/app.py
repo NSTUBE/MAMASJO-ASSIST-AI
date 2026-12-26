@@ -51,7 +51,8 @@ def send_message():
             conversation.extend([{"role": "user", "content": message}, {"role": "assistant", "content": reply}])
             root.after(0, lambda: append("MamasJo: " + reply))
         except Exception as exc:
-            root.after(0, lambda: append(f"Kesalahan koneksi: {exc}\nPeriksa Core API, alamat server, dan token."))
+            error_message = str(exc)
+            root.after(0, lambda: append(f"Kesalahan koneksi: {error_message}\nPeriksa Core API, alamat server, dan token."))
         finally:
             root.after(0, lambda: set_busy(False))
     threading.Thread(target=worker, daemon=True).start()
